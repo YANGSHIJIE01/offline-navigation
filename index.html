@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>导航</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="icon"
+          href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌐</text></svg>">
+    <style>
+        /* ===== Loading Skeleton ===== */
+        .loading-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: var(--bg-primary);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            transition: opacity .5s;
+        }
+
+        .loading-screen.hide {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .loader {
+            width: 38px;
+            height: 38px;
+            border: 3px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin .8s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .loading-screen p {
+            color: var(--text-tertiary);
+            font-size: .9rem;
+            letter-spacing: 1px;
+        }
+    </style>
+</head>
+
+<body class="bg-aurora">
+<!-- Loading -->
+<div class="loading-screen" id="loadingScreen">
+    <div class="loader"></div>
+    <p>正在加载-_-…</p>
+</div>
+
+<div class="bg-canvas"></div>
+<div class="toast" id="toast"></div>
+
+<div class="top-bar">
+    <div class="top-bar-left">
+        <div class="brand" id="brand"></div>
+    </div>
+    <div class="top-bar-right">
+        <div class="theme-toggle" id="themeToggle" onclick="cycleTheme()" title="切换主题">🌙</div>
+        <button class="icon-btn settings" onclick="openSettings()" title="设置">&#9881;</button>
+    </div>
+</div>
+
+<!-- 未绑定配置文件时的提示条 -->
+<div class="bind-banner" id="bindBanner" style="display:none">
+    <span>💾 数据仅存本浏览器，绑定配置文件后可多浏览器同步。</span>
+    <button onclick="bindConfigFile()">绑定配置文件</button>
+    <button class="bind-close" onclick="this.parentNode.style.display='none'" title="关闭">✕</button>
+</div>
+
+<!-- Settings -->
+<div class="settings-overlay" id="settingsOverlay" onclick="closeSettings(event)"></div>
+<div class="settings-panel" id="settingsPanel">
+    <div class="settings-header">
+        <h2>⚙️ 导航设置</h2>
+        <button class="settings-close" onclick="closeSettings()">&times;</button>
+    </div>
+    <div class="settings-body" id="settingsBody"></div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay">
+    <div class="modal" id="modalContent"></div>
+</div>
+
+<!-- 城市菜单（脱离 widget 层叠上下文，避免被遮挡） -->
+<div class="city-menu" id="cityMenu"></div>
+<!-- 热搜平台菜单（脱离 widget 层叠上下文，避免被遮挡） -->
+<div class="hb-menu" id="hbMenu">
+    <button class="hb-opt active" data-type="weibo" onclick="switchHotBoard('weibo')">微博</button>
+    <button class="hb-opt" data-type="zhihu" onclick="switchHotBoard('zhihu')">知乎</button>
+    <button class="hb-opt" data-type="douyin" onclick="switchHotBoard('douyin')">抖音</button>
+    <button class="hb-opt" data-type="xiaohongshu" onclick="switchHotBoard('xiaohongshu')">小红书</button>
+    <button class="hb-opt" data-type="tieba" onclick="switchHotBoard('tieba')">百度贴吧</button>
+</div>
+
+<!-- Sidebar 左侧固定图标轨 -->
+<aside class="sidebar" id="sidebar">
+    <nav class="nav-tabs" id="navTabs"></nav>
+</aside>
+
+<!-- App -->
+<div class="app" id="app">
+    <div class="content-area">
+        <div class="main">
+            <!-- Hero -->
+            <div class="hero">
+                <div class="search-box" id="searchBox">
+                    <button class="engine-switch" id="engineBtn" onclick="toggleEngineMenu(event)">
+                        <span id="engineName">百度</span><span class="caret">▾</span>
+                    </button>
+                    <input type="text" id="searchInput" placeholder="搜索网页，或输入网址直达…"
+                           onkeydown="onSearchKey(event)"
+                           oninput="onSearchInput()" autocomplete="off">
+                    <button class="ai-btn" id="aiBtn" onclick="askAI()" title="问 AI">✦ 问AI</button>
+                    <span class="search-icon">🔍</span>
+                    <div class="engine-menu" id="engineMenu"></div>
+                </div>
+                <div class="datetime" id="datetime">
+                    <div class="clock" id="clock">--:--</div>
+                    <div class="dt-right">
+                        <div class="date" id="dateStr"></div>
+                        <div class="greeting" id="greeting"></div>
+                        <div class="greeting" id="hitokoto_text">-_- zzz...</div>
+                    </div>
+                </div>
+                <div class="favorites" id="favorites"></div>
+            </div>
+            <!-- Content -->
+            <div id="content"></div>
+            <!-- Footer -->
+            <footer class="footer" id="footer"></footer>
+        </div>
+        <!-- Widgets 右侧侧边栏 -->
+        <aside class="widgets-bar">
+            <div class="widgets" id="widgets">
+                <div class="widget countdown" id="weatherWidget">
+                    <div class="w-label">
+                        <span class="w-icon" id="wIcon">🌤️</span>
+                        <span class="w-temp" id="wTemp">--℃</span>
+                    </div>
+                    <div class="w-value">
+                        <div class="w-city" id="wCity" onclick="toggleCityMenu(event)" title="点击切换城市">--</div>
+                    </div>
+                    <div class="w-sub">
+                        <div class="w-meta" id="wMeta"></div>
+                    </div>
+                </div>
+                <div class="widget countdown" id="offWorkWidget">
+                    <div class="w-label">⏰ 下班倒计时</div>
+                    <div class="w-value" id="offWorkVal">--:--:--</div>
+                    <div class="w-sub" id="offWorkSub"></div>
+                </div>
+                <div class="widget countdown" id="paydayWidget">
+                    <div class="w-label">💰 发薪倒计时</div>
+                    <div class="w-value" id="paydayVal">-- 天</div>
+                    <div class="w-sub" id="paydaySub"></div>
+                </div>
+                <div class="widget hotboard" id="hotBoardWidget">
+                    <div class="hb-header">
+                        <div class="hb-title">
+                            <span class="hb-emoji">🔥</span>
+                            <button class="hb-platform" id="hbPlatformBtn" onclick="toggleHbMenu(event)" title="切换平台">
+                                <span id="hbPlatformName">微博</span><span class="caret">▾</span>
+                            </button>
+                            <span class="hb-title-suffix">热搜榜</span>
+                        </div>
+                        <span class="hb-refresh" onclick="getHotBoard()" title="刷新">↻</span>
+                    </div>
+                    <div class="hb-list" id="hbList">
+                        <div class="hb-loading">加载中…</div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
+</div>
+
+
+<script src="script/config.js"></script>
+<script src="script/app.js"></script>
+
+</body>
+
+</html>
